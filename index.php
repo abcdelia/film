@@ -1,24 +1,6 @@
 <?php
 include 'koneksi.php';
 
-// Tampilkan pesan sukses atau error
-if(isset($_GET['tambah']) && $_GET['tambah'] == 'sukses') {
-    $message = 'Film berhasil ditambahkan!';
-    $messageClass = 'success';
-}
-if(isset($_GET['ubah_status']) && $_GET['ubah_status'] == 'sukses') {
-    $message = 'Status film berhasil diubah!';
-    $messageClass = 'success';
-}
-if(isset($_GET['hapus']) && $_GET['hapus'] == 'sukses') {
-    $message = 'Film berhasil dihapus!';
-    $messageClass = 'success';
-}
-if(isset($_GET['error'])) {
-    $message = $_GET['error'];
-    $messageClass = 'error';
-}
-
 if(isset($_POST['simpan'])){
     $nama_film = $_POST['nama_film'];
     $genre = $_POST['genre'];
@@ -39,73 +21,38 @@ if(isset($_POST['simpan'])){
         $file_name = uniqid() . '.' . $file_extension;
         $target_file = $target_dir . $file_name;
         
-        // Check if image file is a actual image
         $check = getimagesize($_FILES['poster']['tmp_name']);
         if($check !== false) {
             if(move_uploaded_file($_FILES['poster']['tmp_name'], $target_file)) {
                 $poster = $target_file;
-            } else {
-                header("location:index.php?error=Gagal mengupload poster");
-                exit();
             }
-        } else {
-            header("location:index.php?error=File bukan gambar");
-            exit();
         }
     }
     
-    // Gunakan prepared statement untuk menghindari SQL injection
     $stmt = mysqli_prepare($koneksi, "INSERT INTO film (nama_film, genre, sutradara, durasi, poster, sinopsis, status) VALUES (?, ?, ?, ?, ?, ?, ?)");
     mysqli_stmt_bind_param($stmt, 'sssssss', $nama_film, $genre, $sutradara, $durasi, $poster, $sinopsis, $status);
-    
-    if(mysqli_stmt_execute($stmt)){
-        header("location:index.php?tambah=sukses");
-        exit();
-    } else {
-        header("location:index.php?error=" . urlencode(mysqli_error($koneksi)));
-        exit();
-    }
+    mysqli_stmt_execute($stmt);
 }
 
 if(isset($_POST['update'])){
     $id_film = $_POST['id_film'];
     $new_status = ($_POST['current_status'] == 'Upcoming') ? 'Now_Playing' : 'Upcoming';
-    
-    // Gunakan prepared statement
     $stmt = mysqli_prepare($koneksi, "UPDATE film SET status = ? WHERE id_film = ?");
     mysqli_stmt_bind_param($stmt, 'si', $new_status, $id_film);
-    
-    if(mysqli_stmt_execute($stmt)){
-        header("location:index.php?ubah_status=sukses");
-        exit();
-    } else {
-        header("location:index.php?error=" . urlencode(mysqli_error($koneksi)));
-        exit();
-    }
+    mysqli_stmt_execute($stmt);
 }
 
 if(isset($_POST['delete'])){
     $id_film = $_POST['id_film'];
-    
-    // Hapus file poster jika ada
     $result = mysqli_query($koneksi, "SELECT poster FROM film WHERE id_film = $id_film");
     if($result && $film = mysqli_fetch_assoc($result)) {
         if(!empty($film['poster']) && file_exists($film['poster'])) {
             unlink($film['poster']);
         }
     }
-    
-    // Gunakan prepared statement
     $stmt = mysqli_prepare($koneksi, "DELETE FROM film WHERE id_film = ?");
     mysqli_stmt_bind_param($stmt, 'i', $id_film);
-    
-    if(mysqli_stmt_execute($stmt)){
-        header("location:index.php?hapus=sukses");
-        exit();
-    } else {
-        header("location:index.php?error=" . urlencode(mysqli_error($koneksi)));
-        exit();
-    }
+    mysqli_stmt_execute($stmt);
 }
 ?>
 <!DOCTYPE html>
@@ -118,10 +65,6 @@ if(isset($_POST['delete'])){
 </head>
 <body>
     <h1>FILM APP</h1>
-
-    <?php if(isset($message)): ?>
-        <div class="message <?= $messageClass ?>"><?= $message ?></div>
-    <?php endif; ?>
 
     <div class="tambah">
         <form action="" method="post" enctype="multipart/form-data">
@@ -153,14 +96,13 @@ if(isset($_POST['delete'])){
 
     <div class="search">
         <form action="" method="get">
-            <input type="search" class="searchbar" name="search" id="search" placeholder="Cari film...">
+            <input type="search" class="searchbar" name="search" id="search" placeholder="Cari film.">
         </form>
     </div>
 
     <?php
         if(isset($_GET['search'])){
             $key = $_GET['search'];
-            // Gunakan prepared statement untuk pencarian
             $stmt = mysqli_prepare($koneksi, "SELECT * FROM film WHERE nama_film LIKE ? OR genre LIKE ? OR sutradara LIKE ?");
             $search_param = "%$key%";
             mysqli_stmt_bind_param($stmt, 'sss', $search_param, $search_param, $search_param);
@@ -181,8 +123,6 @@ if(isset($_POST['delete'])){
                           </div>";
                 }
                 echo '</div></div></div>';
-            } else {
-                echo '<div class="message error">Tidak ada hasil ditemukan untuk: "' . htmlspecialchars($key) . '"</div>';
             }
         }
     ?>
